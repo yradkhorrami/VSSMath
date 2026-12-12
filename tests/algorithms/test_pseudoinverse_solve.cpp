@@ -1,8 +1,10 @@
 #include "Test.hpp"
 
 #include <cmath>
+#include <cstddef>
 #include <initializer_list>
 #include <limits>
+#include <vss/math/Core.hpp>
 #include <vss/math/Error.hpp>
 #include <vss/math/Limits.hpp>
 #include <vss/math/Matrix.hpp>
@@ -82,6 +84,9 @@ void cutoffSolveMatchesTheAcceptedMultiRightHandSideAction() {
   VSS_CHECK(std::abs(estimate.residual_norms.at(0U) - 5.0) < 1.0e-12);
   VSS_CHECK(std::abs(estimate.residual_norms.at(1U) - 2.0) < 1.0e-12);
   VSS_CHECK(estimate.identified_basis.has_value());
+  if (!estimate.identified_basis.has_value()) {
+    return;
+  }
   VSS_CHECK(estimate.identified_basis->rows() == 4U &&
             estimate.identified_basis->columns() == 1U);
   VSS_CHECK(!estimate.covariance.has_value());
