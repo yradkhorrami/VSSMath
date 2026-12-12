@@ -280,6 +280,12 @@ Result<LinearEstimate> leastSquaresMinNorm(ConstMatrixView design,
   return Result<LinearEstimate>::success(std::move(estimate));
 }
 
+Result<LinearEstimate> pseudoinverseSolve(ConstMatrixView design,
+                                          ConstMatrixView right_hand_sides,
+                                          SolvePolicy policy, Limits limits) {
+  return leastSquaresMinNorm(design, right_hand_sides, policy, limits);
+}
+
 Result<LinearEstimate> totalLeastSquares(ConstMatrixView design,
                                          ConstMatrixView observations,
                                          SolvePolicy policy, Limits limits) {
@@ -396,14 +402,14 @@ Result<LinearEstimate> totalLeastSquares(ConstMatrixView design,
                                      "TLS retained factors exceed limits");
     }
 
-    std::optional<Matrix> completion;
+    Matrix completion;
     if (structuralNullity != 0U) {
       auto completed = nullSpace(spectrum.right_transpose.view(),
                                  augmentedPolicy, tlsBudget.remaining());
       if (!completed.hasValue()) {
         return copyFailure<LinearEstimate>(completed.status());
       }
-      completion.emplace(std::move(completed).value());
+      completion = std::move(completed).value();
     }
 
     const Index firstSelected = augmentedColumns - responses;
@@ -428,17 +434,26 @@ Result<LinearEstimate> totalLeastSquares(ConstMatrixView design,
 
     for (Index response = 0U; response < responses; ++response) {
       const Index selected = firstSelected + response;
+      Index completionColumn = 0U;
+      if (selected >= thin) {
+        completionColumn = selected - thin;
+        if (completionColumn >= completion.columns()) {
+          return failure<LinearEstimate>(
+              ErrorCode::NoConvergence,
+              "TLS structural null-space completion is unavailable");
+        }
+      }
       for (Index predictor = 0U; predictor < predictors; ++predictor) {
         const Scalar value =
             selected < thin ? spectrum.right_transpose.at(selected, predictor)
-                            : completion->at(predictor, selected - thin);
+                            : completion.at(predictor, completionColumn);
         rightHandSides.at(response, predictor) = -value;
       }
       for (Index output = 0U; output < responses; ++output) {
         const Scalar value =
             selected < thin
                 ? spectrum.right_transpose.at(selected, predictors + output)
-                : completion->at(predictors + output, selected - thin);
+                : completion.at(predictors + output, completionColumn);
         responseBlock.at(output, response) = value;
       }
     }
@@ -652,7 +667,7 @@ Result<Matrix> nullSpace(ConstMatrixView input, SolvePolicy policy,
   std::vector<Wide> vector(columns, 0.0L);
   for (Index outputColumn = 0U; outputColumn < result.columns();
        ++outputColumn) {
-    std::fill(vector.begin(), vector.end(), 0.0L);
+    std::ranges::fill(vector, 0.0L);
     vector[rank + outputColumn] = 1.0L;
     for (Index reflector = rank; reflector-- > 0U;) {
       Wide dot = vector[reflector];
