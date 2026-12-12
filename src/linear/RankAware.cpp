@@ -281,9 +281,9 @@ Result<LinearEstimate> leastSquaresMinNorm(ConstMatrixView design,
 }
 
 Result<LinearEstimate> pseudoinverseSolve(ConstMatrixView design,
-                                          ConstMatrixView rightHandSides,
+                                          ConstMatrixView right_hand_sides,
                                           SolvePolicy policy, Limits limits) {
-  return leastSquaresMinNorm(design, rightHandSides, policy, limits);
+  return leastSquaresMinNorm(design, right_hand_sides, policy, limits);
 }
 
 Result<LinearEstimate> totalLeastSquares(ConstMatrixView design,
