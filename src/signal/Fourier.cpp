@@ -339,3 +339,5 @@ Result<Vector> irfft(ComplexVectorView bins, Index length, Limits limits) {
 }
 
 } // namespace vss::math::signal
+
+// Signal component CI selection measurement.
