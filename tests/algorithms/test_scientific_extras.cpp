@@ -303,11 +303,11 @@ void probabilityLogIntegrals() {
                                           .include_lower = true,
                                           .include_upper = true},
                                          probabilityPolicy());
-  // The entropy scalar is interpreted against the law's reference measure.
-  VSS_CHECK(bernoulli.value().measure() == probability::Measure::integer_mass);
-  VSS_CHECK(uniform.value().measure() == probability::Measure::real_density);
-  VSS_CHECK(hBernoulli && std::abs(hBernoulli.value() - std::log(2.0)) < 1e-14);
-  VSS_CHECK(hUniform && std::abs(hUniform.value() - std::log(2.0)) < 1e-14);
+  // Pair each entropy scalar with the reference measure of its input law.
+  VSS_CHECK(bernoulli.value().measure() == probability::Measure::integer_mass &&
+            hBernoulli && std::abs(hBernoulli.value() - std::log(2.0)) < 1e-14);
+  VSS_CHECK(uniform.value().measure() == probability::Measure::real_density &&
+            hUniform && std::abs(hUniform.value() - std::log(2.0)) < 1e-14);
   // The infinite support enclosure must include all mass for both measures.
   const auto fullUniform =
       numericalEntropy(uniform.value(), allReal, probabilityPolicy());
