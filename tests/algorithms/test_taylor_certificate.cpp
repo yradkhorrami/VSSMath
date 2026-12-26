@@ -136,6 +136,61 @@ void certificateBounds() {
   VSS_CHECK(!dimensions &&
             dimensions.status().code() == ErrorCode::DimensionMismatch);
 }
+// X is equally likely to be -1 or +1. P=(X,2X), R=(X^3,X^3).
+// The two third-derivative bounds are 6 on [-1,1].
+void finiteSupportCertificate() {
+  const Vector center{1U, 0.0};
+  const Vector third{2U, 6.0};
+  Vector sigma{2U, 1.0};
+  sigma.at(1U) = 2.0;
+  const std::array<PolynomialIntervalEvidence, 2> intervals{
+      {{.lower = -1.0,
+        .upper = 1.0,
+        .delta = 0.5,
+        .shrunken = {.lower = 0.0, .upper = 0.0},
+        .expanded = {.lower = 1.0, .upper = 1.0}},
+       {.lower = -3.0,
+        .upper = 3.0,
+        .delta = 1.0,
+        .shrunken = {.lower = 1.0, .upper = 1.0},
+        .expanded = {.lower = 1.0, .upper = 1.0}}}};
+  const TaylorRemainderInput input{.input_center = center.view(),
+                                   .support_radius = 1.0,
+                                   .third_derivative_bounds = third.view(),
+                                   .polynomial_standard_deviations =
+                                       sigma.view(),
+                                   .exterior_remainder_l2 = std::nullopt,
+                                   .intervals = intervals};
+  const auto result = certifyTaylorRemainder(input, ample);
+  VSS_CHECK(result);
+  if (!result) {
+    return;
+  }
+  const auto& certificate = result.value();
+  VSS_CHECK(certificate.interval_probability.has_value());
+  if (!certificate.interval_probability) {
+    return;
+  }
+  const std::array<std::array<Scalar, 2>, 2> polynomial_cov{{{1, 2}, {2, 4}}};
+  const std::array<std::array<Scalar, 2>, 2> true_cov{{{4, 6}, {6, 9}}};
+  for (Index i = 0U; i < 2U; ++i) {
+    VSS_CHECK(certificate.remainder_l2.at(i) == 1.0);
+    VSS_CHECK(certificate.mean_absolute_error.at(i) == 1.0);
+    for (Index j = 0U; j < 2U; ++j) {
+      const Scalar error =
+          std::abs(true_cov.at(i).at(j) - polynomial_cov.at(i).at(j));
+      VSS_CHECK(certificate.covariance_absolute_error.at(i, j) >= error);
+    }
+  }
+  // Y=(2X,3X): the second coordinate has all its mass at the endpoints.
+  const auto& bounds = *certificate.interval_probability;
+  VSS_CHECK(bounds.at(0).lower <= 0.0 && bounds.at(0).upper >= 0.0);
+  VSS_CHECK(bounds.at(1).lower <= 1.0 && bounds.at(1).upper >= 1.0);
+  VSS_CHECK(certificate.covariance_absolute_error.at(0U, 1U) == 4.0);
+}
 } // namespace
 
-int main() { certificateBounds(); }
+int main() { // NOLINT(bugprone-exception-escape)
+  certificateBounds();
+  finiteSupportCertificate();
+}
