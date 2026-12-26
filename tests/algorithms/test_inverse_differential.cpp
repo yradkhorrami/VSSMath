@@ -259,6 +259,55 @@ void generalRectangularDerivativesAndScaling() {
   }
 }
 
+// A 4x3 diagonal response has singular values 2, 1, 1/4.
+// The reference rows below differentiate the separated spectral projector
+// and inverse in the declared row-major A, then b coordinate order.
+void rectangularCutoffUncertainty() {
+  Matrix a(4, 3, 0);
+  a.at(0, 0) = 2;
+  a.at(1, 1) = 1;
+  a.at(2, 2) = 0.25;
+  Vector b(4, 0);
+  b.at(0) = 4;
+  b.at(1) = 1;
+  b.at(2) = 1;
+  const Matrix c = identity(16);
+  const auto result = run(a, b, c, 0.5);
+  VSS_CHECK(result.hasValue());
+  if (!result) {
+    return;
+  }
+  const auto& d = result.value();
+  VSS_CHECK(d.retained_rank == 2 && d.certified_cutoff_gap > 0);
+  const std::array<Scalar, 3> value{2, 1, 0};
+  const std::array<std::array<Scalar, 16>, 3> jacobian{
+      {{{-1, -0.5, 2.0 / 63, 0, 0, 0, 16.0 / 63, 0, 0, 0, 0, 0, 0.5, 0, 0, 0}},
+       {{0, 0, 0, -2, -1, 4.0 / 15, 0, 16.0 / 15, 0, 0, 0, 0, 0, 1, 0, 0}},
+       {{0, 0, 64.0 / 63, 0, 0, 16.0 / 15, 8.0 / 63, 4.0 / 15, 0, 0, 0, 0, 0, 0,
+         0, 0}}}};
+  for (Index i = 0; i < 3; ++i) {
+    near(d.value.at(i), value.at(i));
+    for (Index j = 0; j < 16; ++j) {
+      near(d.jacobian.at(i, j), jacobian.at(i).at(j));
+    }
+    for (Index j = 0; j < 3; ++j) {
+      Scalar covariance = 0;
+      for (Index k = 0; k < 16; ++k) {
+        covariance += jacobian.at(i).at(k) * jacobian.at(j).at(k);
+      }
+      near(d.covariance.at(i, j), covariance);
+    }
+  }
+  // The radius crosses the cutoff even before the nominal value changes.
+  failure(run(a, b, c, 0.5, 0.5), ErrorCode::InvalidDomain);
+  a.at(2, 2) = 0.5;
+  failure(run(a, b, c, 0.5), ErrorCode::InvalidDomain);
+  a.at(2, 2) = 0.75;
+  const auto crossed = run(a, b, c, 0.5);
+  VSS_CHECK(crossed && crossed.value().retained_rank == 3);
+  failure(run(a, b, c, 0.5, 0.5), ErrorCode::InvalidDomain);
+}
+
 void cutoffAndFailures() {
   Matrix a(2, 2, 0);
   a.at(0, 0) = 2;
@@ -328,5 +377,6 @@ int main() { // NOLINT(bugprone-exception-escape)
   wideAndTiedSubspaces();
   generalRectangularDerivativesAndScaling();
   cutoffAndFailures();
+  rectangularCutoffUncertainty();
   return 0;
 }
